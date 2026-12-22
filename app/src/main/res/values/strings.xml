@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name_routine">Routine</string>
+    <string name="app_name_cycle">CycleLog</string>
+    <string name="widget_counter_label">EstraDue · Counter &amp; Check-In</string>
+    <string name="widget_chart_label">EstraDue · Levels Curve</string>
+    <string name="widget_compact_label">EstraDue · Day Tile</string>
+</resources>

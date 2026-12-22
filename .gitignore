@@ -1,0 +1,11 @@
+*.iml
+.gradle/
+local.properties
+.idea/
+**/build/
+*.keystore
+*.jks
+keystore.properties
+releases/*.apk
+releases/my_*.json
+app/src/personal/assets/personal_seed.json
