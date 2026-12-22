@@ -70,4 +70,4 @@ The app is built with Kotlin, Jetpack Compose, and Room.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+EstraDue’s original code and assets are dedicated to the public domain under [CC0 1.0 Universal](LICENSE). Third-party components have their own licenses.
