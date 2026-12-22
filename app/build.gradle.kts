@@ -6,6 +6,9 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val releaseKeystore = providers.environmentVariable("ESTRADUE_RELEASE_KEYSTORE")
+val releasePasswordFile = providers.environmentVariable("ESTRADUE_RELEASE_PASSWORD_FILE")
+
 android {
     namespace = "app.phosphor.tracker"
     compileSdk = 36
@@ -14,11 +17,22 @@ android {
         applicationId = "app.phosphor.tracker"
         minSdk = 28
         targetSdk = 36
-        versionCode = 7
-        versionName = "3.3.1"
+        versionCode = 8
+        versionName = "3.3.2"
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        if (releaseKeystore.isPresent) {
+            create("distribution") {
+                storeFile = file(releaseKeystore.get())
+                storePassword = file(releasePasswordFile.get()).readText().trimEnd('\r', '\n')
+                keyAlias = "estradue"
+                keyPassword = storePassword
+            }
         }
     }
 
@@ -28,11 +42,13 @@ android {
             dimension = "edition"
             buildConfigField("boolean", "PRELOAD_PERSONAL", "true")
             resValue("string", "app_name", "EstraDue")
+            signingConfig = signingConfigs.getByName("debug")
         }
         create("publicRelease") {
             dimension = "edition"
             buildConfigField("boolean", "PRELOAD_PERSONAL", "false")
             resValue("string", "app_name", "EstraDue")
+            signingConfig = signingConfigs.findByName("distribution") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -43,8 +59,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Uses debug signing for direct local Pixel sideloading unless user configures a keystore
-            signingConfig = signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ""

@@ -77,12 +77,27 @@ fun HomeScreen(
     onOpenCheckInFor: (Long) -> Unit,
     onOpenLevels: () -> Unit,
     onOpenReminders: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenSchedule: () -> Unit,
     onCelebrate: (ConfettiPalette, String?) -> Unit
 ) {
     val p = LocalPhosphorPalette.current
     val prefs = state.prefs
     val scroll = rememberScrollState()
+
+    if (!prefs.seeded) return
+
+    if (state.blocks.isEmpty() && state.injections.none { it.status == "LOGGED" }) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)
+        ) {
+            TerminalPanel(title = "SET UP YOUR SCHEDULE") {
+                Text("Add your schedule or import a backup to get started.", color = p.textSecondary)
+                Spacer(Modifier.height(12.dp))
+                PhosphorButton("OPEN LOG", onClick = onOpenSchedule)
+            }
+        }
+        return
+    }
 
     val startDate = runCatching { LocalDate.parse(prefs.startDateIso) }.getOrElse { LocalDate.now() }
     val elapsedMs = max(0L, state.nowMs - state.startMs)

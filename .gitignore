@@ -1,11 +1,16 @@
 *.iml
 .gradle/
+.kotlin/
 local.properties
 .idea/
 **/build/
 *.keystore
 *.jks
+*.p12
 keystore.properties
-releases/*.apk
+*.apk
 releases/my_*.json
+my_estradue_data.json
+estradue_data.json
+estradue_backup.json
 app/src/personal/assets/personal_seed.json

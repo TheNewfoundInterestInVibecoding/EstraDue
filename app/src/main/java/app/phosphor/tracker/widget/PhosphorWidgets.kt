@@ -127,7 +127,7 @@ object PhosphorWidgets {
             dayCount = dayCount,
             startIso = prefs.startDateIso,
             startShort = startDate.format(DateTimeFormatter.ofPattern("dd MMM")).lowercase(),
-            estLevelStr = "$curVal ${prefs.unit.label} $arrow",
+            estLevelStr = if (tl.allEvents.any { !it.isSkipped }) "EST. $curVal ${prefs.unit.label} $arrow" else "NO ESTIMATE",
             nextShotStr = nextStr,
             statusBadge = badge,
             chartBitmap = bitmap

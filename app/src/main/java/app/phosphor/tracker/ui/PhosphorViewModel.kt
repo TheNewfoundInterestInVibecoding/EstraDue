@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlin.math.max
 
 data class PhosphorUiState(
@@ -296,12 +297,14 @@ class PhosphorViewModel(application: Application) : AndroidViewModel(application
                     intervalDays = intervalDays.coerceAtLeast(0.25)
                 )
             } else {
+                val today = LocalDate.now()
+                val startDate = runCatching { LocalDate.parse(store.current().startDateIso) }.getOrDefault(today)
                 RegimenBlockEntity(
                     isRepeating = true,
                     esterName = ester.name,
                     doseMg = doseMg.coerceAtLeast(0.01),
                     intervalDays = intervalDays.coerceAtLeast(0.25),
-                    fromDay = 0.0,
+                    fromDay = ChronoUnit.DAYS.between(startDate, today).coerceAtLeast(0L).toDouble(),
                     label = "Primary"
                 )
             }
@@ -483,7 +486,7 @@ class PhosphorViewModel(application: Application) : AndroidViewModel(application
             repo.seedDefaultState(p.startDateIso, p.defaultHour, p.defaultMinute)
             store.update { it.copy(calibrationFactor = 1.0, snoozedUntilMs = 0L) }
             syncSystemEffects()
-            flashBanner("Reset to starter schedule (${p.startDateIso})")
+            flashBanner("App data reset")
         }
     }
 

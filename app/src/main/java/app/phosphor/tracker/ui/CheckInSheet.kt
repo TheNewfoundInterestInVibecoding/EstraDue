@@ -58,7 +58,7 @@ import java.time.format.DateTimeFormatter
 fun CheckInSheet(
     editing: InjectionEntity? = null,
     defaultEster: EsterType,
-    defaultDoseMg: Double,
+    defaultDoseMg: Double?,
     primaryIntervalDays: Double = 5.0,
     defaultTimestampMs: Long = System.currentTimeMillis(),
     suggestedSiteId: String,
@@ -73,7 +73,7 @@ fun CheckInSheet(
 
     var timestampMs by remember { mutableLongStateOf(editing?.timestampMs ?: defaultTimestampMs) }
     var selectedEster by remember { mutableStateOf(editing?.let { EsterType.fromNameSafe(it.esterName) } ?: defaultEster) }
-    var doseText by remember { mutableStateOf(fmtCompact(editing?.doseMg ?: defaultDoseMg)) }
+    var doseText by remember { mutableStateOf((editing?.doseMg ?: defaultDoseMg)?.let(::fmtCompact).orEmpty()) }
     var needleGauge by remember { mutableStateOf(editing?.needleGauge ?: "25G 1\"") }
     var selectedVialId by remember { mutableStateOf(editing?.vialId ?: vials.firstOrNull { it.isActive }?.id) }
     var status by remember { mutableStateOf(editing?.status ?: "LOGGED") }
@@ -86,9 +86,10 @@ fun CheckInSheet(
 
     val zone = ZoneId.systemDefault()
     val dt = Instant.ofEpochMilli(timestampMs).atZone(zone).toLocalDateTime()
-    val doseVal = doseText.toDoubleOrNull() ?: defaultDoseMg
+    val doseVal = doseText.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.01 }
+    val hasSchedule = defaultDoseMg != null
     val activeVial = vials.firstOrNull { it.id == selectedVialId }
-    val drawMl = activeVial?.takeIf { it.concentrationMgMl > 0 }?.let { doseVal / it.concentrationMgMl }
+    val drawMl = activeVial?.takeIf { it.concentrationMgMl > 0 }?.let { vial -> doseVal?.div(vial.concentrationMgMl) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -149,10 +150,10 @@ fun CheckInSheet(
             // 2. Quick compound chips + full dropdown
             ChipFlowRow {
                 listOf(EsterType.EV_IM, EsterType.EEN_IM, EsterType.EC_IM, EsterType.EUN_IM).forEach { ester ->
-                    val lbl = "${ester.shortCode} · ${fmtCompact(ester.defaultIntervalDays)}d"
+                    val lbl = ester.shortCode
                     SquareToggleChip(lbl, selectedEster == ester, {
                         selectedEster = ester
-                        if (ester != defaultEster && nextGapOverrideText.isBlank()) {
+                        if (hasSchedule && ester != defaultEster && nextGapOverrideText.isBlank()) {
                             nextGapOverrideText = fmtCompact(ester.defaultIntervalDays)
                         } else if (ester == defaultEster && editing?.overrideNextIntervalDays == null) {
                             nextGapOverrideText = ""
@@ -206,7 +207,7 @@ fun CheckInSheet(
             val gapPreviewDays = nextGapOverrideText.toDoubleOrNull()?.takeIf { it > 0.0 } ?: primaryIntervalDays
             val nextPreviewDate = dt.toLocalDate().plusDays(kotlin.math.round(gapPreviewDays).toLong())
                 .format(DateTimeFormatter.ofPattern("EEE dd MMM"))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (hasSchedule) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("NEXT SHOT TIMING", color = p.textMuted, fontFamily = FontFamily.Monospace, fontSize = 9.5.sp, letterSpacing = 0.8.sp)
                 ChipFlowRow {
                     SquareToggleChip("AUTO (${fmtCompact(primaryIntervalDays)}d)", nextGapOverrideText.isBlank(), { nextGapOverrideText = "" })
@@ -272,14 +273,16 @@ fun CheckInSheet(
                 PhosphorOutlineButton("CANCEL", onClick = onDismiss, modifier = Modifier.weight(1f))
                 PhosphorButton(
                     text = if (status == "SKIPPED") "SAVE SKIP" else "SAVE",
+                    enabled = doseVal != null,
                     onClick = {
-                        val gapVal = nextGapOverrideText.toDoubleOrNull()?.takeIf { it > 0.0 }
+                        val dose = doseVal ?: return@PhosphorButton
+                        val gapVal = nextGapOverrideText.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
                         onSave(
                             InjectionEntity(
                                 id = editing?.id ?: 0L,
                                 timestampMs = timestampMs,
                                 esterName = selectedEster.name,
-                                doseMg = doseVal.coerceAtLeast(0.01),
+                                doseMg = dose,
                                 volumeMl = drawMl,
                                 route = selectedEster.route,
                                 siteId = editing?.siteId ?: suggestedSiteId,

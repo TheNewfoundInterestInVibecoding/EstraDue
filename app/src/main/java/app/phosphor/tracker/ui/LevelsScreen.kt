@@ -71,7 +71,7 @@ fun LevelsScreen(
     val json = remember { Json { ignoreUnknownKeys = true } }
 
     var fullscreen by remember { mutableStateOf(false) }
-    var presetName by remember { mutableStateOf("${state.timeline?.primaryEster?.shortCode ?: "EV"} ${fmtCompact(state.timeline?.primaryDoseMg ?: 5.0)}mg/${fmtCompact(state.timeline?.primaryIntervalDays ?: 5.0)}d") }
+    var presetName by remember { mutableStateOf("") }
     var importDialogOpen by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
 
@@ -81,7 +81,9 @@ fun LevelsScreen(
     var whatIfDialogOpen by remember { mutableStateOf(false) }
     var moreLayersOpen by remember { mutableStateOf(false) }
 
-    val sim = state.simulation
+    var newBlockRepeats by remember { mutableStateOf<Boolean?>(null) }
+    val hasDoseData = state.blocks.isNotEmpty() || state.injections.any { it.status == "LOGGED" }
+    val sim = state.simulation?.takeIf { hasDoseData || state.labPoints.isNotEmpty() || state.whatIfCurve.isNotEmpty() }
 
     Column(
         modifier = Modifier
@@ -92,7 +94,7 @@ fun LevelsScreen(
     ) {
         // 1. Exact Screenshot #1 Panel: // YOUR LEVELS
         TerminalPanel(
-            title = "YOUR LEVELS",
+            title = "ESTIMATED LEVELS",
             contentPadding = 10.dp,
             trailing = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -136,6 +138,8 @@ fun LevelsScreen(
                 }
             }
         ) {
+            Text("Curves are model estimates. Lab results are shown separately.", color = p.textMuted, fontSize = 11.sp)
+            Spacer(Modifier.height(8.dp))
             val quickRanges = listOf(ChartRange.D7, ChartRange.D14, ChartRange.D30, ChartRange.D60, ChartRange.D90, ChartRange.D365)
             SegmentedBar(
                 options = quickRanges.map { it.label },
@@ -202,6 +206,8 @@ fun LevelsScreen(
                     fontSize = 9.sp,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
+            } else {
+                Text("Add a schedule or log a dose to see the curve.", color = p.textSecondary, fontSize = 11.sp)
             }
         }
 
@@ -253,33 +259,12 @@ fun LevelsScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhosphorOutlineButton(
                     text = "+ REPEATING",
-                    onClick = {
-                        vm.upsertBlock(
-                            RegimenBlockEntity(
-                                isRepeating = true,
-                                esterName = EsterType.EEN_IM.name,
-                                doseMg = 5.0,
-                                intervalDays = 7.0,
-                                fromDay = state.todayDayOffset.roundToInt().toDouble().coerceAtLeast(0.0)
-                            )
-                        )
-                    },
+                    onClick = { newBlockRepeats = true },
                     modifier = Modifier.weight(1f)
                 )
                 PhosphorOutlineButton(
                     text = "+ SINGLE DOSE",
-                    onClick = {
-                        vm.upsertBlock(
-                            RegimenBlockEntity(
-                                isRepeating = false,
-                                esterName = EsterType.EV_IM.name,
-                                doseMg = 4.0,
-                                intervalDays = 5.0,
-                                fromDay = state.todayDayOffset.roundToInt().toDouble().coerceAtLeast(0.0),
-                                label = "One-off"
-                            )
-                        )
-                    },
+                    onClick = { newBlockRepeats = false },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -396,6 +381,15 @@ fun LevelsScreen(
         Spacer(Modifier.height(64.dp))
     }
 
+    newBlockRepeats?.let { repeats ->
+        NewRegimenBlockDialog(
+            repeats = repeats,
+            fromDay = state.todayDayOffset.roundToInt().toDouble().coerceAtLeast(0.0),
+            onSave = vm::upsertBlock,
+            onDismiss = { newBlockRepeats = null }
+        )
+    }
+
     // Fullscreen chart modal
     if (fullscreen && sim != null) {
         Dialog(onDismissRequest = { fullscreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -407,7 +401,7 @@ fun LevelsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("YOUR LEVELS · FULLSCREEN", color = p.accent, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("ESTIMATED LEVELS", color = p.accent, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     PhosphorOutlineButton("CLOSE", onClick = { fullscreen = false })
                 }
                 LevelsPhosphorChart(
@@ -663,4 +657,54 @@ private fun RegimenBlockCard(
 fun copyToClipboard(context: Context, label: String, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
+}
+
+@Composable
+private fun NewRegimenBlockDialog(
+    repeats: Boolean,
+    fromDay: Double,
+    onSave: (RegimenBlockEntity) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val p = LocalPhosphorPalette.current
+    var ester by remember { mutableStateOf<EsterType?>(null) }
+    var esterMenuOpen by remember { mutableStateOf(false) }
+    var doseText by remember { mutableStateOf("") }
+    var intervalText by remember { mutableStateOf("") }
+    val dose = doseText.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.01 }
+    val interval = if (repeats) intervalText.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.25 } else ester?.defaultIntervalDays
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = p.bgPanel,
+        title = { Text(if (repeats) "ADD REPEATING DOSE" else "ADD PLANNED DOSE", color = p.accent) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box {
+                    PhosphorOutlineButton(ester?.displayName ?: "CHOOSE FORMULATION", onClick = { esterMenuOpen = true })
+                    DropdownMenu(expanded = esterMenuOpen, onDismissRequest = { esterMenuOpen = false }) {
+                        EsterType.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.displayName) },
+                                onClick = { ester = option; esterMenuOpen = false }
+                            )
+                        }
+                    }
+                }
+                PhosphorField(doseText, { doseText = it }, if (ester?.isPatch == true) "MG / 24H" else "DOSE (MG)", keyboardType = KeyboardType.Decimal)
+                if (repeats) {
+                    PhosphorField(intervalText, { intervalText = it }, "EVERY (DAYS)", keyboardType = KeyboardType.Decimal)
+                }
+            }
+        },
+        confirmButton = {
+            PhosphorButton("SAVE", enabled = ester != null && dose != null && interval != null, onClick = {
+                val formulation = ester ?: return@PhosphorButton
+                if (dose == null || interval == null) return@PhosphorButton
+                onSave(RegimenBlockEntity(isRepeating = repeats, esterName = formulation.name, doseMg = dose, intervalDays = interval, fromDay = fromDay))
+                onDismiss()
+            })
+        },
+        dismissButton = { PhosphorOutlineButton("CANCEL", onClick = onDismiss) }
+    )
 }

@@ -2,7 +2,6 @@ package app.phosphor.tracker.data
 
 import android.content.Context
 import app.phosphor.tracker.BuildConfig
-import app.phosphor.tracker.pk.EsterType
 import app.phosphor.tracker.pk.ScheduleEngine
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -45,7 +44,7 @@ class PhosphorRepository(
         seedCleanPublicState()
     }
 
-    /** Clean public GitHub release seed: zero personal history, zero fake shots. */
+    /** Start with no schedule or dose history. */
     suspend fun seedCleanPublicState() {
         dao.clearBlocks(); dao.clearInjections(); dao.clearPresets()
         dao.clearVials(); dao.clearSupplies(); dao.clearMilestones(); dao.clearReminders(); dao.clearJournal()
@@ -59,20 +58,6 @@ class PhosphorRepository(
                 snoozedUntilMs = 0L
             )
         }
-        dao.upsertBlock(
-            RegimenBlockEntity(
-                isRepeating = true,
-                esterName = EsterType.EV_IM.name,
-                doseMg = 5.0,
-                intervalDays = 5.0,
-                fromDay = 0.0,
-                label = "Default"
-            )
-        )
-        val evPreset = listOf(RegimenBlockEntity(isRepeating = true, esterName = "EV_IM", doseMg = 5.0, intervalDays = 5.0, fromDay = 0.0))
-        val eenPreset = listOf(RegimenBlockEntity(isRepeating = true, esterName = "EEN_IM", doseMg = 5.0, intervalDays = 7.0, fromDay = 0.0))
-        dao.upsertPreset(SavedPresetEntity(name = "EV 5mg/5d", createdAtMs = System.currentTimeMillis(), blocksJson = json.encodeToString(evPreset)))
-        dao.upsertPreset(SavedPresetEntity(name = "EEn 5mg/7d", createdAtMs = System.currentTimeMillis() - 1000, blocksJson = json.encodeToString(eenPreset)))
     }
 
     suspend fun seedDefaultState(startDateIso: String = LocalDate.now().toString(), hour: Int = 9, minute: Int = 0) {

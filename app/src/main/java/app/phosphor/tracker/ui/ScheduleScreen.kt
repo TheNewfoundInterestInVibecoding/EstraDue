@@ -129,9 +129,13 @@ private fun LogSubTab(
     val gaps = logged.zipWithNext { a, b -> (b.timestampMs - a.timestampMs) / 86_400_000.0 }
     val avgGap = if (gaps.isNotEmpty()) gaps.average() else 0.0
     var cycleDialogOpen by remember { mutableStateOf(false) }
-    val primaryEster = state.timeline?.primaryEster ?: EsterType.EV_IM
-    val primaryDose = state.timeline?.primaryDoseMg ?: 5.0
-    val primaryInt = state.timeline?.primaryIntervalDays ?: 5.0
+    val primaryBlock = state.blocks.filter { it.isRepeating }.maxByOrNull { it.fromDay }
+    val primaryEster = primaryBlock?.let { EsterType.fromNameSafe(it.esterName) }
+    val cycleLabel = if (primaryBlock != null && primaryEster != null) {
+        "Cycle: ${fmtCompact(primaryBlock.doseMg)}mg ${primaryEster.shortCode} every ${fmtCompact(primaryBlock.intervalDays)}d"
+    } else {
+        "No repeating schedule"
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(scroll),
@@ -165,10 +169,10 @@ private fun LogSubTab(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Cycle: ${fmtCompact(primaryDose)}mg ${primaryEster.shortCode} every ${fmtCompact(primaryInt)}d",
+                    cycleLabel,
                     color = p.textSecondary, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp
                 )
-                Text("CHANGE", color = p.accent, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 9.5.sp)
+                Text(if (primaryBlock == null) "SET UP" else "CHANGE", color = p.accent, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 9.5.sp)
             }
         }
 
@@ -292,19 +296,20 @@ private fun LogSubTab(
 
     if (cycleDialogOpen) {
         var cEster by remember { mutableStateOf(primaryEster) }
-        var cDose by remember { mutableStateOf(fmtCompact(primaryDose)) }
-        var cInt by remember { mutableStateOf(fmtCompact(primaryInt)) }
+        var cDose by remember { mutableStateOf(primaryBlock?.doseMg?.let(::fmtCompact).orEmpty()) }
+        var cInt by remember { mutableStateOf(primaryBlock?.intervalDays?.let(::fmtCompact).orEmpty()) }
+        val dose = cDose.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.01 }
+        val interval = cInt.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.25 }
         AlertDialog(
             onDismissRequest = { cycleDialogOpen = false },
             containerColor = p.bgPanel.copy(alpha = 0.98f),
-            title = { Text("CHANGE ONGOING CYCLE", color = p.accent, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp) },
+            title = { Text(if (primaryBlock == null) "SET UP YOUR SCHEDULE" else "CHANGE ONGOING CYCLE", color = p.accent, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ChipFlowRow {
                         listOf(EsterType.EV_IM, EsterType.EEN_IM, EsterType.EC_IM, EsterType.EUN_IM).forEach { e ->
                             SquareToggleChip(e.shortCode, cEster == e, {
                                 cEster = e
-                                cInt = fmtCompact(e.defaultIntervalDays)
                             })
                         }
                     }
@@ -321,11 +326,11 @@ private fun LogSubTab(
             },
             confirmButton = {
                 PhosphorButton("SAVE", onClick = {
-                    val dVal = cDose.toDoubleOrNull() ?: primaryDose
-                    val iVal = cInt.toDoubleOrNull() ?: primaryInt
-                    vm.updatePrimaryCycle(cEster, dVal, iVal)
+                    val ester = cEster ?: return@PhosphorButton
+                    if (dose == null || interval == null) return@PhosphorButton
+                    vm.updatePrimaryCycle(ester, dose, interval)
                     cycleDialogOpen = false
-                })
+                }, enabled = cEster != null && dose != null && interval != null)
             },
             dismissButton = { PhosphorOutlineButton("CANCEL", onClick = { cycleDialogOpen = false }) }
         )

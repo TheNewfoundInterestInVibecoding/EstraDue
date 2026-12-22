@@ -2,13 +2,19 @@
 
 EstraDue is an offline Android app for tracking your HRT journey. You can log doses, set reminders, and see an estimate of how your estradiol levels change over time. Your log stays on your device.
 
-As you can see, its inspired by [diyhrt.coffee](https://diyhrt.coffee/).
+Inspired by [diyhrt.coffee](https://diyhrt.coffee/).
 
 ## Install
 
-Use `EstraDue-public-v3.3.1.apk` on Android 9 or later. A fresh install starts with an empty dose log. You can set up your schedule or import a backup you already have.
+[Download the APK for Android 9+](https://github.com/TheNewfoundInterestInVibecoding/EstraDue/releases/latest).
+
+A fresh install starts with an empty schedule and dose log. Open the log to set up your own schedule or import a backup. The charts show model estimates. Lab results are recorded separately.
+
+If you installed the v3.3.1 test APK, export your data before uninstalling it. Then install the new APK and import your backup. The new APK uses a dedicated signing key, so Android treats it as a different installation.
 
 ## Screenshots
+
+The gallery shows an example schedule and themes.
 
 <table>
   <tr>
@@ -52,7 +58,6 @@ Six themes use animated pixel art, and two mix photos with pixel sprites. You ca
 - Set one-time or recurring reminders, keep notes, and use three Android home-screen widgets.
 - Track vials and supplies and calculate how much to draw into a syringe.
 - Import or export your records as JSON or CSV. JSON backups can be protected with a passphrase.
-- Cool stuff
 
 The app has no internet permission. You can also lock it with biometrics, block screenshots, or use a discreet launcher icon.
 
@@ -64,7 +69,7 @@ cd EstraDue
 ./gradlew assemblePublicReleaseRelease
 ```
 
-Gradle writes the APK to `app/build/outputs/apk/publicRelease/release/app-publicRelease-release.apk`. This build uses the Android debug key for sideloading.
+Gradle writes the APK to `app/build/outputs/apk/publicRelease/release/app-publicRelease-release.apk`. Local builds use your Android debug key by default. To sign a distribution build, set `ESTRADUE_RELEASE_KEYSTORE` to the PKCS#12 key store path and `ESTRADUE_RELEASE_PASSWORD_FILE` to the path of its password file. The key alias is `estradue`.
 
 The app is built with Kotlin, Jetpack Compose, and Room.
 

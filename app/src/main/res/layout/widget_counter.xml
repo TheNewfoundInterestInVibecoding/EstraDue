@@ -114,14 +114,11 @@
             android:textSize="11sp"
             android:textStyle="bold" />
 
-        <Space
-            android:layout_width="8dp"
-            android:layout_height="1dp" />
-
         <TextView
             android:id="@+id/w_btn_chart"
             android:layout_width="0dp"
             android:layout_height="32dp"
+            android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_secondary"
             android:fontFamily="monospace"

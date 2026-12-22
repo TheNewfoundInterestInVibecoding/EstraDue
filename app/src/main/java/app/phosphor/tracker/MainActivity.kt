@@ -562,7 +562,7 @@ private fun MainShell(
                             },
                             onOpenLevels = { tab = 1 },
                             onOpenReminders = { tab = 2; scheduleSubTab = 2 },
-                            onOpenSettings = { settingsOpen = true },
+                            onOpenSchedule = { tab = 2; scheduleSubTab = 0 },
                             onCelebrate = { pal, msg -> fireCelebration(pal, msg) }
                         )
                         1 -> LevelsScreen(state = state, vm = vm)
@@ -603,10 +603,11 @@ private fun MainShell(
     }
 
     if (checkInOpen) {
+        val primaryBlock = state.blocks.filter { it.isRepeating }.maxByOrNull { it.fromDay }
         CheckInSheet(
             editing = editingInjection,
             defaultEster = state.timeline?.primaryEster ?: EsterType.EV_IM,
-            defaultDoseMg = state.timeline?.primaryDoseMg ?: 5.0,
+            defaultDoseMg = primaryBlock?.doseMg,
             primaryIntervalDays = state.timeline?.primaryIntervalDays ?: 5.0,
             defaultTimestampMs = checkInDefaultMs,
             suggestedSiteId = state.suggestedSite.id,
